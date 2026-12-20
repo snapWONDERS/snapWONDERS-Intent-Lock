@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "intent-lock lock file (draft 0.1)",
+  "type": "object",
+  "required": [
+    "version",
+    "approved"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "approved": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "code_hash",
+          "contract_hash",
+          "intent",
+          "invariants"
+        ],
+        "properties": {
+          "code_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "contract_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "intent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relies_on": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "hasher": {
+      "type": "object",
+      "description": "Parser versions the fingerprints were computed with",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

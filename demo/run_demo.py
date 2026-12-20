@@ -1,0 +1,94 @@
+"""Reproduces the results in the article on a temporary copy of the examples.
+
+    python demo/run_demo.py
+
+Needs Python 3.10+, and for the PHP half PHP 8.2+ with `composer install` run in php/.
+Exits non-zero if any step gives a different result from the one expected.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOL = os.path.join(REPO, 'python', 'intent_lock.py')
+
+
+def run(work: str, *args: str) -> dict[str, str]:
+    out = subprocess.run([sys.executable, TOOL, *args, '--src', 'examples'], cwd=work,
+                         capture_output=True, text=True, encoding='utf-8')
+    if out.returncode not in (0, 1):
+        sys.exit(out.stdout + out.stderr)
+    rows = {}
+    for line in out.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and '::' in parts[1]:
+            rows[parts[1].split('/')[-1]] = parts[0]
+    return rows
+
+
+def edit(path: str, old: str, new: str) -> None:
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    assert old in text, f'anchor not found in {path}: {old!r}'
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text.replace(old, new, 1))
+
+
+def expect(step: str, got: dict[str, str], want: dict[str, str]) -> bool:
+    ok = all(got.get(k) == v for k, v in want.items())
+    print(f'{"PASS" if ok else "FAIL"}  {step}')
+    for k, v in want.items():
+        print(f'      {got.get(k, "missing"):<18} {k}' + ('' if got.get(k) == v else f'   (expected {v})'))
+    return ok
+
+
+def main() -> int:
+    php = shutil.which('php') is not None and os.path.exists(os.path.join(REPO, 'php', 'vendor', 'autoload.php'))
+    with tempfile.TemporaryDirectory() as tmp:
+        work = os.path.join(tmp, 'repo')
+        shutil.copytree(REPO, work, ignore=shutil.ignore_patterns('.git', 'intent-out', '__pycache__', 'node_modules'))
+        if not php:
+            shutil.rmtree(os.path.join(work, 'examples', 'php'))
+            print('(PHP or php/vendor not found: running the Python half only)')
+        py = os.path.join(work, 'examples', 'py', 'discount.py')
+        pp = os.path.join(work, 'examples', 'php', 'Discount.php')
+        base_py = open(py, encoding='utf-8').read()
+        base_pp = open(pp, encoding='utf-8').read() if php else ''
+        D, C, G, P = 'discount.py::discount_rate', 'discount.py::checkout_total', 'discount.py::Gst.component', 'Discount.php::Discount::rate'
+        allv = {D: 'VERIFIED', C: 'VERIFIED', G: 'VERIFIED', **({P: 'VERIFIED'} if php else {})}
+        results = []
+
+        results.append(expect('new contracts are unapproved', run(work, 'report'), {D: 'UNAPPROVED', C: 'UNAPPROVED'}))
+        run(work, 'approve', '--all')
+        results.append(expect('after approval everything is verified', run(work, 'report'), allv))
+
+        edit(py, '    rate = 0.10 if order_total > 100 else 0.0', '    # volume tier\n\n    rate = (0.10 if order_total > 100\n            else 0.0)')
+        edit(py, '    return min(rate, 0.30)', '    return min(rate, 0.3)  # 0.30 written as 0.3\n    # trailing comment')
+        if php:
+            edit(pp, '$rate = $orderTotal > 100 ? 0.10 : 0.0;', '$rate   =   $orderTotal > 100\n            ? 0.10   // tier\n            : 0.0;')
+            edit(pp, '        return min($rate, 0.30);\n    }', '        return min($rate, 0.30);\n        // trailing comment\n    }')
+        results.append(expect('comments, spacing and 0.30 vs 0.3 change nothing', run(work, 'report'), allv))
+
+        open(py, 'w', encoding='utf-8', newline='\n').write(base_py)
+        if php:
+            open(pp, 'w', encoding='utf-8', newline='\n').write(base_pp)
+        edit(py, '    return min(rate, 0.30)', '    return min(rate, 0.35)')
+        if php:
+            edit(pp, "'VIP adds 0.05 on top of the volume discount.',", "'VIP adds 0.10 on top of the volume discount.',")
+        results.append(expect('cap 0.30 -> 0.35 is code drift; a reworded rule is intent drift', run(work, 'report'),
+                              {D: 'CODE_DRIFT', C: 'VERIFIED', G: 'VERIFIED', **({P: 'INTENT_DRIFT'} if php else {})}))
+
+        open(py, 'w', encoding='utf-8', newline='\n').write(base_py)
+        edit(py, "never more than 30% in total, even for VIPs.'", "never more than 35% in total, even for VIPs.'")
+        results.append(expect("a changed promise flags the caller that relies on it", run(work, 'report'),
+                              {D: 'INTENT_DRIFT', C: 'RELIES_ON_CHANGED', G: 'VERIFIED'}))
+    print('\nAll steps passed.' if all(results) else '\nSome steps failed.')
+    return 0 if all(results) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

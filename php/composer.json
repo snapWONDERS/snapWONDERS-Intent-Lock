@@ -1,0 +1,9 @@
+{
+  "name": "intent-lock/php",
+  "description": "PHP scanner for intent contracts",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.2",
+    "nikic/php-parser": "^5.0"
+  }
+}
