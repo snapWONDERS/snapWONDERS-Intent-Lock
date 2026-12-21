@@ -202,6 +202,18 @@ class BlueprintTest(unittest.TestCase):
             ''', py=True)
         self.assertEqual(self.p.statuses()['app.py::a'], 'BLUEPRINT_CHANGED')
 
+    def test_markers_quoted_in_code_are_not_sections(self):
+        self.p.write('guide.md', '''
+            Write a rule like `<!-- intent-id: x#y -->` and close it.
+
+            ```markdown
+            <!-- intent-id: example#quoted -->
+            Not a real rule.
+            <!-- /intent-id -->
+            ```
+            ''')
+        self.assertEqual(set(self.p.statuses().values()), {'VERIFIED'})
+
     def test_unknown_section_cannot_be_approved(self):
         self.p.write('app.py', '''
             @intent(intent='Does A.', serves=['rules#nope'])

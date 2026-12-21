@@ -185,6 +185,7 @@ if __name__ == '__main__':
 
 BLUEPRINT_OPEN = re.compile(r'<!--\s*intent-id:\s*([A-Za-z0-9_.#/-]+)\s*-->')
 BLUEPRINT_CLOSE = re.compile(r'<!--\s*/intent-id\s*-->')
+CODE_SPANS = re.compile(r'^(`{3,}|~{3,})[^\n]*\n.*?^\1[^\n]*$|`[^`\n]+`', re.S | re.M)
 
 
 def section_hash(text: str) -> str:
@@ -208,9 +209,12 @@ def scan_blueprints(paths: list[str], root: str) -> dict[str, dict]:
         rel = os.path.relpath(path, root).replace(os.sep, '/')
         with open(path, encoding='utf-8') as f:
             text = f.read()
+        # Markers quoted in code (fenced blocks or `inline` spans) are examples, not sections:
+        # blank them out, keeping positions, before searching.
+        masked = CODE_SPANS.sub(lambda c: re.sub(r'[^\n]', ' ', c.group(0)), text)
         pos = 0
-        while (m := BLUEPRINT_OPEN.search(text, pos)):
-            end = BLUEPRINT_CLOSE.search(text, m.end())
+        while (m := BLUEPRINT_OPEN.search(masked, pos)):
+            end = BLUEPRINT_CLOSE.search(masked, m.end())
             if not end:
                 raise ValueError(f'{rel}: section {m.group(1)} has no closing <!-- /intent-id -->')
             sid = m.group(1)
