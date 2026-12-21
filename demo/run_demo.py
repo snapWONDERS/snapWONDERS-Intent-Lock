@@ -20,8 +20,8 @@ TOOL = os.path.join(REPO, 'python', 'intent_lock.py')
 def run(work: str, *args: str) -> dict[str, str]:
     out = subprocess.run([sys.executable, TOOL, *args, '--src', 'examples', 'docs/intent/example'], cwd=work,
                          capture_output=True, text=True, encoding='utf-8')
-    if out.returncode not in (0, 1):
-        sys.exit(out.stdout + out.stderr)
+    if out.returncode not in (0, 1) or (out.returncode == 1 and '-- ' not in out.stdout):
+        sys.exit(f'intent_lock.py {" ".join(args)} failed:\n{out.stdout}{out.stderr}')
     rows = {}
     for line in out.stdout.splitlines():
         parts = line.split()
