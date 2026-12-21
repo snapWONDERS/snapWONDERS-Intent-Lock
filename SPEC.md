@@ -10,6 +10,7 @@ A contract is attached to one function or method, in the language's own syntax (
 |---|---|---|
 | `intent` | yes | What the function is for, in plain words. A string literal, so tools can read it without running code |
 | `invariants` | no | Rules that must stay true, each a plain-words string literal |
+| `serves` | no | Ids of the blueprint sections this function carries out (see §4a) |
 | `ensures` | no | An executable postcondition. Python: a callable `(result, *args, **kwargs) -> bool`. PHP: the name of a static method on the same class |
 
 ## 2. Symbol
@@ -57,6 +58,22 @@ The fingerprint covers the function's own syntax tree only. A module constant it
 
 Calls are resolved only where that needs no guessing: a free function called by name in the same file, `self.m()` / `cls.m()` / `$this->m()` / `self::m()` within the same class, and `Class.m()` / `Class::m()` by class name. Calls on other objects, callbacks and calls through variables are not followed.
 
+## 4a. Blueprints
+
+A blueprint is a Markdown document of business-level rules, owned by a person. Each rule a function can serve sits between markers:
+
+```markdown
+<!-- intent-id: pricing#discount-cap -->
+No order is discounted by more than 30% in total, including VIP orders.
+<!-- /intent-id -->
+```
+
+Ids are unique across all scanned documents. Only the text between the markers counts. **section_hash** is the first 16 hex characters of SHA-256 over that text with all runs of whitespace replaced by one space and the ends trimmed, so re-wrapping is not a change.
+
+At approval, each lock entry stores `serves: {<id>: <section_hash>}`, and the lock's top-level `blueprints` map stores each served section's file, hash and text, so a review can show the old rule beside the new one. A function cannot be approved while it serves an id no document marks.
+
+The tool never edits a blueprint. A contract with `serves` whose intent or rules change is reported as a *proposed blueprint change* for the blueprint's owner to accept (by editing the blueprint, which flags its other functions) or reject.
+
 ## 5. Statuses
 
 | Status | Rule |
@@ -66,6 +83,7 @@ Calls are resolved only where that needs no guessing: a free function called by 
 | `INTENT_DRIFT` | contract_hash differs, code_hash equal |
 | `BOTH_DRIFT` | both differ |
 | `RELIES_ON_CHANGED` | own hashes equal, but a relied-on callee's contract_hash changed, or the set of contracted callees changed |
+| `BLUEPRINT_CHANGED` | own hashes and relied-on promises unchanged, but a served section's hash changed, or the set of served sections changed |
 | `UNAPPROVED` | no approval |
 | `ORPHANED` | an approval with no matching symbol in the source |
 
@@ -77,7 +95,7 @@ Approval is a person's act. Tools may queue, explain and recommend, but an agent
 
 ## 7. Outputs
 
-A checker should be able to write the review queue for people (Markdown) and for agents (JSON: intent, invariants, source, the previous approved intent when it changed, and the callee promises for `RELIES_ON_CHANGED`), and an `llms.txt`-style summary of all contracts.
+A checker should be able to write the review queue for people (Markdown) and for agents (JSON: intent, invariants, source, the previous approved intent when it changed, and the callee promises for `RELIES_ON_CHANGED`), and an `llms.txt`-style summary of all contracts. Blueprint drift is grouped per changed section (old text, new text, the functions serving it), not per function.
 
 ## Prior art
 

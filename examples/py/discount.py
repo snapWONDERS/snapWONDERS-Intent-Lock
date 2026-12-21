@@ -14,6 +14,7 @@ from intent_contracts import intent  # noqa: E402
         'VIP adds 0.05 on top of the volume discount.',
     ],
     ensures=lambda r, total, is_vip=False: 0.0 <= r <= 0.30,
+    serves=['pricing#discount-cap'],
 )
 def discount_rate(order_total: float, is_vip: bool = False) -> float:
     """Docstrings and comments are not part of the code hash."""
@@ -28,6 +29,7 @@ def discount_rate(order_total: float, is_vip: bool = False) -> float:
 @intent(
     intent='Amount a customer pays for an order after discount.',
     invariants=['A customer always pays at least 70% of the order total.'],
+    serves=['pricing#minimum-payment'],
 )
 def checkout_total(order_total: float, is_vip: bool = False) -> float:
     return round(order_total * (1 - discount_rate(order_total, is_vip)), 2)

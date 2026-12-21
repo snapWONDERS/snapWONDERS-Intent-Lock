@@ -29,6 +29,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 from typing import Any, Callable, cast
 
 # Every name the scanner accepts as the decorator (bare or dotted, e.g. ic.intent).
@@ -40,10 +41,14 @@ class ContractViolation(AssertionError):
 
 
 def intent(intent: str, invariants: list[str] | None = None,
-           ensures: Callable[..., bool] | None = None) -> Callable:
-    """Attach an intent contract. Passive unless ensures= is given."""
+           ensures: Callable[..., bool] | None = None,
+           serves: list[str] | None = None) -> Callable:
+    """Attach an intent contract. Passive unless ensures= is given.
+
+    serves: ids of the blueprint sections this function carries out, e.g. ['pricing#discount-cap'].
+    A section is a block in a Markdown document between <!-- intent-id: ID --> and <!-- /intent-id -->."""
     def decorate(fn: Callable) -> Callable:
-        meta = {'intent': intent, 'invariants': list(invariants or [])}
+        meta = {'intent': intent, 'invariants': list(invariants or []), 'serves': list(serves or [])}
         if ensures is None:
             setattr(fn, '__intent_contract__', meta)
             return fn
@@ -133,6 +138,9 @@ def scan_file(path: str, root: str) -> list[dict]:
                         kw = {k.arg: k.value for k in dec.keywords}
                         text = _literal(kw.get('intent') or (dec.args[0] if dec.args else None))
                         inv = _literal(kw.get('invariants') or (dec.args[1] if len(dec.args) > 1 else None)) or []
+                        serves = _literal(kw.get('serves')) or []
+                        if not isinstance(serves, list) or not all(isinstance(s, str) for s in serves):
+                            raise ValueError(f'{module}:{child.lineno}: serves must be a list of string literals')
                         if not isinstance(text, str):
                             raise ValueError(f'{module}:{child.lineno}: intent must be a string literal '
                                              '(the scanner never runs code to find it)')
@@ -146,6 +154,7 @@ def scan_file(path: str, root: str) -> list[dict]:
                             'intent': text,
                             'invariants': inv,
                             'has_ensures': 'ensures' in kw,
+                            'serves': sorted(serves),
                             'code_hash': code_hash(child),
                             'contract_hash': contract_hash(text, inv),
                         })
@@ -170,3 +179,44 @@ def scan(paths: list[str], root: str) -> list[dict]:
 if __name__ == '__main__':
     import sys
     print(json.dumps(scan(sys.argv[1:] or ['.'], os.getcwd()), indent=2, ensure_ascii=False))
+
+
+# ------------------------------------------------------------- blueprints
+
+BLUEPRINT_OPEN = re.compile(r'<!--\s*intent-id:\s*([A-Za-z0-9_.#/-]+)\s*-->')
+BLUEPRINT_CLOSE = re.compile(r'<!--\s*/intent-id\s*-->')
+
+
+def section_hash(text: str) -> str:
+    """Whitespace-normalised, so re-wrapping a paragraph is not a change."""
+    return _sha(' '.join(text.split()))
+
+
+def scan_blueprints(paths: list[str], root: str) -> dict[str, dict]:
+    """Every marked section in the Markdown files under paths: id -> {file, line, text, hash}.
+    Only the text between the markers counts; commentary around them can change freely."""
+    files: list[str] = []
+    for p in paths:
+        if os.path.isdir(p):
+            for d, dirs, fs in os.walk(p):
+                dirs[:] = [x for x in dirs if x not in ('vendor', 'node_modules', '.git')]
+                files += [os.path.join(d, f) for f in sorted(fs) if f.endswith('.md')]
+        elif p.endswith('.md'):
+            files.append(p)
+    out: dict[str, dict] = {}
+    for path in files:
+        rel = os.path.relpath(path, root).replace(os.sep, '/')
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        pos = 0
+        while (m := BLUEPRINT_OPEN.search(text, pos)):
+            end = BLUEPRINT_CLOSE.search(text, m.end())
+            if not end:
+                raise ValueError(f'{rel}: section {m.group(1)} has no closing <!-- /intent-id -->')
+            sid = m.group(1)
+            if sid in out:
+                raise ValueError(f'{rel}: section id {sid} is also used in {out[sid]["file"]}')
+            body = text[m.end():end.start()].strip()
+            out[sid] = {'file': rel, 'line': text.count('\n', 0, m.start()) + 1, 'text': body, 'hash': section_hash(body)}
+            pos = end.end()
+    return out

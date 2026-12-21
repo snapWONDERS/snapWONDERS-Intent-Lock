@@ -95,12 +95,12 @@ function ic_scan_file(string $path, string $root): array
             foreach ($n->attrGroups as $g) {
                 foreach ($g->attrs as $a) {
                     if ($a->name->getLast() !== 'IntentContract') { continue; }
-                    $args = ['intent' => null, 'invariants' => [], 'ensures' => null];
-                    $pos = ['intent', 'invariants', 'ensures'];
+                    $args = ['intent' => null, 'invariants' => [], 'ensures' => null, 'serves' => []];
+                    $pos = ['intent', 'invariants', 'ensures', 'serves'];
                     foreach ($a->args as $i => $arg) {
                         $key = $arg->name?->toString() ?? ($pos[$i] ?? null);
                         if (!array_key_exists((string) $key, $args)) {
-                            throw new RuntimeException(sprintf('%s line %d: unknown IntentContract argument "%s" (expected intent, invariants, ensures)', $this->rel, $a->getStartLine(), $key));
+                            throw new RuntimeException(sprintf('%s line %d: unknown IntentContract argument "%s" (expected intent, invariants, ensures, serves)', $this->rel, $a->getStartLine(), $key));
                         }
                         $args[$key] = ic_literal($arg->value);
                     }
@@ -131,6 +131,7 @@ function ic_scan_file(string $path, string $root): array
                         'intent' => $args['intent'],
                         'invariants' => $args['invariants'],
                         'has_ensures' => $args['ensures'] !== null,
+                        'serves' => (function (array $s) { sort($s); return array_values($s); })((array) $args['serves']),
                         'code_hash' => ic_sha(json_encode(ic_canon($n))),
                         'contract_hash' => ic_contract_hash($args['intent'], $args['invariants']),
                     ];

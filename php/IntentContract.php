@@ -17,10 +17,14 @@ declare(strict_types=1);
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final class IntentContract
 {
-    /** @param list<string> $invariants */
+    /**
+     * @param list<string> $invariants
+     * @param list<string> $serves ids of the blueprint sections this function carries out
+     */
     public function __construct(
         public readonly string $intent,
         public readonly array $invariants = [],
         public readonly ?string $ensures = null,
+        public readonly array $serves = [],
     ) {}
 }

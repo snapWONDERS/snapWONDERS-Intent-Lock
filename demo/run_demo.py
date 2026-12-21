@@ -18,7 +18,7 @@ TOOL = os.path.join(REPO, 'python', 'intent_lock.py')
 
 
 def run(work: str, *args: str) -> dict[str, str]:
-    out = subprocess.run([sys.executable, TOOL, *args, '--src', 'examples'], cwd=work,
+    out = subprocess.run([sys.executable, TOOL, *args, '--src', 'examples', 'docs/intent/example'], cwd=work,
                          capture_output=True, text=True, encoding='utf-8')
     if out.returncode not in (0, 1):
         sys.exit(out.stdout + out.stderr)
@@ -86,6 +86,22 @@ def main() -> int:
         edit(py, "never more than 30% in total, even for VIPs.'", "never more than 35% in total, even for VIPs.'")
         results.append(expect("a changed promise flags the caller that relies on it", run(work, 'report'),
                               {D: 'INTENT_DRIFT', C: 'RELIES_ON_CHANGED', G: 'VERIFIED'}))
+        review = open(os.path.join(work, 'intent-out', 'intent-review.md'), encoding='utf-8').read()
+        ok = '## Proposed blueprint changes' in review and 'pricing#discount-cap' in review
+        print(f'{"PASS" if ok else "FAIL"}  ...and the reworded contract is listed as a proposed change to blueprint section pricing#discount-cap')
+        results.append(ok)
+
+        open(py, 'w', encoding='utf-8', newline='\n').write(base_py)
+        if php:
+            open(pp, 'w', encoding='utf-8', newline='\n').write(base_pp)
+        bp = os.path.join(work, 'docs', 'intent', 'example', 'pricing.md')
+        edit(bp, 'Background: the cap was set', 'Background, reworded:   the cap was set')
+        edit(bp, 'No order is discounted by more than 30% in total, including VIP orders.',
+             'No order is discounted by more than 30% in total,\nincluding VIP orders.')
+        results.append(expect('rewording notes outside a section, or re-wrapping it, changes nothing', run(work, 'report'), allv))
+        edit(bp, 'more than 30% in total', 'more than 35% in total')
+        results.append(expect('a changed blueprint section flags only the functions that serve it', run(work, 'report'),
+                              {D: 'BLUEPRINT_CHANGED', C: 'VERIFIED', G: 'VERIFIED', **({P: 'BLUEPRINT_CHANGED'} if php else {})}))
     print('\nAll steps passed.' if all(results) else '\nSome steps failed.')
     return 0 if all(results) else 1
 

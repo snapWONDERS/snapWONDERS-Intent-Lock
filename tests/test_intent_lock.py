@@ -141,6 +141,77 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(self.p.statuses()['A.php::A::f'], 'CODE_DRIFT')
 
 
+class BlueprintTest(unittest.TestCase):
+    BP = '''
+        # Rules
+        <!-- intent-id: rules#a -->
+        Rule A text.
+        <!-- /intent-id -->
+        Notes that are not part of any rule.
+        <!-- intent-id: rules#b -->
+        Rule B text.
+        <!-- /intent-id -->
+        '''
+
+    def setUp(self) -> None:
+        self.p = Project()
+        self.p.write('rules.md', self.BP)
+        self.p.write('app.py', '''
+            @intent(intent='Does A.', serves=['rules#a'])
+            def a(): return 1
+
+            @intent(intent='Does B.', serves=['rules#b'])
+            def b(): return 2
+
+            @intent(intent='Glue, serves nothing.')
+            def c(): return 3
+            ''', py=True)
+        self.p.run('approve', '--all')
+
+    def tearDown(self) -> None:
+        self.p.close()
+
+    def test_lock_records_section_hashes_and_text(self):
+        lock = self.p.lock()
+        self.assertEqual(set(lock['approved']['app.py::a']['serves']), {'rules#a'})
+        self.assertEqual(lock['blueprints']['rules#a']['text'], 'Rule A text.')
+
+    def test_changed_section_flags_only_its_functions(self):
+        self.p.write('rules.md', self.BP.replace('Rule A text.', 'Rule A, reworded.'))
+        s = self.p.statuses()
+        self.assertEqual((s['app.py::a'], s['app.py::b'], s['app.py::c']), ('BLUEPRINT_CHANGED', 'VERIFIED', 'VERIFIED'))
+        with open(os.path.join(self.p.dir, 'intent-out', 'intent-review.md'), encoding='utf-8') as f:
+            review = f.read()
+        self.assertIn('Blueprint section changed - `rules#a`', review)
+        self.assertIn('**Was:** Rule A text.', review)
+
+    def test_notes_outside_sections_and_rewrapping_change_nothing(self):
+        self.p.write('rules.md', self.BP.replace('Notes that are not', 'Other notes, not').replace('Rule B text.', 'Rule B\n        text.'))
+        self.assertEqual(set(self.p.statuses().values()), {'VERIFIED'})
+
+    def test_adding_a_served_section_needs_approval(self):
+        self.p.write('app.py', '''
+            @intent(intent='Does A.', serves=['rules#a', 'rules#b'])
+            def a(): return 1
+
+            @intent(intent='Does B.', serves=['rules#b'])
+            def b(): return 2
+
+            @intent(intent='Glue, serves nothing.')
+            def c(): return 3
+            ''', py=True)
+        self.assertEqual(self.p.statuses()['app.py::a'], 'BLUEPRINT_CHANGED')
+
+    def test_unknown_section_cannot_be_approved(self):
+        self.p.write('app.py', '''
+            @intent(intent='Does A.', serves=['rules#nope'])
+            def a(): return 1
+            ''', py=True)
+        r = self.p.run('approve', '--all')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('no blueprint document marks that section', r.stdout + r.stderr)
+
+
 class DemoTest(unittest.TestCase):
     def test_the_article_demo_passes(self):
         r = subprocess.run([sys.executable, os.path.join(REPO, 'demo', 'run_demo.py')],

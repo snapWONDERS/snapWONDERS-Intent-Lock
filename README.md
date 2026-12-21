@@ -20,6 +20,7 @@ The demo copies the examples to a temporary folder and reproduces the results in
 - Changing a discount cap from `0.30` to `0.35` is `CODE_DRIFT`, even though every test still passes.
 - Rewording a rule is `INTENT_DRIFT`.
 - When a function's promise changes, every function that calls it and relies on it is flagged `RELIES_ON_CHANGED`.
+- When a rule in a blueprint document changes, only the functions that serve that rule are flagged `BLUEPRINT_CHANGED`. A reworded contract that serves a rule is listed as a proposed blueprint change. See [`docs/intent/example`](docs/intent/example/README.md).
 
 Python 3.10+ runs the Python half. For the PHP half, install PHP 8.2+ and run `composer install` in `php/` first.
 
@@ -32,6 +33,7 @@ from intent_contracts import intent
     intent='Discount rate for an order; never more than 30% in total, even for VIPs.',
     invariants=['Result is between 0.0 and 0.30.'],
     ensures=lambda r, *a, **k: 0.0 <= r <= 0.30,   # optional runtime check
+    serves=['pricing#discount-cap'],               # optional: the blueprint rule it carries out
 )
 def discount_rate(order_total: float, is_vip: bool = False) -> float:
     ...
@@ -62,6 +64,7 @@ python python/intent_lock.py approve <symbol> --src src   # a person signs off
 | `php/` | The `#[IntentContract]` attribute and a static scanner built on nikic/php-parser |
 | `typescript/` | An experimental decorator and fingerprint script. Not yet wired into the report |
 | `examples/` | The discount example from the article in Python, PHP and TypeScript |
+| `docs/intent/example/` | An example blueprint (business rules in Markdown) that the examples serve, with real output |
 | `demo/` | The script that reproduces the article's results |
 | `tests/` | Tests for the checker, including the edge cases found in review |
 
@@ -73,6 +76,7 @@ python python/intent_lock.py approve <symbol> --src src   # a person signs off
 - Nothing stops an agent with shell access from running `approve`. Tie approvals to a reviewer, for example a signed commit of the lock file.
 - Nothing checks that the intent text is true. That is still the review. The tool makes sure the review happens, and only where something moved.
 - A change to a runtime check (`ensures`) is not counted as drift yet.
+- Blueprint links are per marked section. Contracts that serve no section, and sections no contract serves, are not reported yet.
 - C++ and Go are described in the article, not implemented here. There is no MCP server yet.
 
 ## Related work

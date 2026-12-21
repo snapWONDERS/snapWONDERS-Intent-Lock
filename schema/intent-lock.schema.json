@@ -52,6 +52,14 @@
           "approved_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "serves": {
+            "type": "object",
+            "description": "Blueprint section id -> section_hash at approval",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
           }
         },
         "additionalProperties": false
@@ -62,6 +70,31 @@
       "description": "Parser versions the fingerprints were computed with",
       "additionalProperties": {
         "type": "string"
+      }
+    },
+    "blueprints": {
+      "type": "object",
+      "description": "Served blueprint sections as approved",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "file",
+          "hash",
+          "text"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

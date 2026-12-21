@@ -15,6 +15,7 @@ final class Discount
             'VIP adds 0.05 on top of the volume discount.',
         ],
         ensures: 'ensuresRate',
+        serves: ['pricing#discount-cap'],
     )]
     public static function rate(float $orderTotal, bool $isVip = false): float
     {

@@ -13,6 +13,8 @@ Scans Python and PHP files under --src (paths relative to the current folder), c
   BOTH_DRIFT      both changed
   RELIES_ON_CHANGED  own code and intent unchanged, but a contracted function it calls now
                   promises something different - re-check this intent against the new promise
+  BLUEPRINT_CHANGED  own code and intent unchanged, but a blueprint section it serves
+                  (serves=[...]) was reworded - re-check this intent against the new rule
   UNAPPROVED      never approved
   ORPHANED        approved once, no longer in the source (deleted or renamed)
 
@@ -39,6 +41,7 @@ import intent_contracts as ic  # noqa: E402
 
 ROOT = os.getcwd()          # set to the lock file's folder in __main__; symbols are relative to it
 SOURCES: list[str] = ['.']
+BLUEPRINTS: dict[str, dict] = {}
 
 
 def hasher() -> dict:
@@ -68,6 +71,8 @@ def _has_php(paths: list[str]) -> bool:
 
 
 def collect() -> list[dict]:
+    BLUEPRINTS.clear()
+    BLUEPRINTS.update(ic.scan_blueprints(SOURCES, ROOT))
     entries = ic.scan(SOURCES, ROOT)
     if _has_php(SOURCES):
         php = subprocess.run(['php', PHP_SCANNER, *SOURCES],
@@ -130,6 +135,12 @@ def classify(e: dict, approved: dict | None, current: dict[str, dict]) -> str:
         if set(relied) != set(e['relies_on']) or any(
                 current.get(s, {}).get('contract_hash') != h for s, h in relied.items()):
             return 'RELIES_ON_CHANGED'
+        # Same rule one level up: a function is approved against the TEXT of the blueprint
+        # sections it serves. A reworded section flags exactly the functions that serve it.
+        served = approved.get('serves', {})
+        if set(served) != set(e.get('serves', [])) or any(
+                BLUEPRINTS.get(s, {}).get('hash') != h for s, h in served.items()):
+            return 'BLUEPRINT_CHANGED'
     return status
 
 
@@ -165,6 +176,23 @@ def report(lock: str, out_dir: str) -> int:
                 item['callee_intents'] = {s: {'intent': current[s]['intent'], 'invariants': current[s]['invariants'],
                                               'was': approved.get(s, {}).get('intent')} for s in e['relies_on'] if s in current}
             queue.append(item)
+    # Group blueprint drift by section: one review item per changed section, with its functions.
+    lock_bp = data.get('blueprints', {})
+    sections: dict[str, dict] = {}
+    for status, e in rows:
+        for s in e.get('serves', []):
+            was = approved.get(e['symbol'], {}).get('serves', {}).get(s)
+            if status == 'BLUEPRINT_CHANGED' and BLUEPRINTS.get(s, {}).get('hash') != was:
+                sec = sections.setdefault(s, {'id': s, 'was': lock_bp.get(s, {}).get('text'),
+                                              'now': BLUEPRINTS.get(s, {}).get('text'), 'functions': []})
+                sec['functions'].append(e['symbol'])
+    # Upward: a reworded contract that serves a section may mean the blueprint needs updating.
+    # Never applied automatically; listed for the blueprint's owner to accept or reject.
+    proposals = [{'symbol': e['symbol'], 'section': s, 'section_text': BLUEPRINTS.get(s, {}).get('text'),
+                  'intent_was': approved.get(e['symbol'], {}).get('intent'), 'intent_now': e['intent'],
+                  'invariants_now': e['invariants']}
+                 for status, e in rows if status in ('INTENT_DRIFT', 'BOTH_DRIFT') for s in e.get('serves', [])]
+    missing = sorted({s for _, e in rows for s in e.get('serves', []) if s not in BLUEPRINTS})
     for sym, a in approved.items():
         if sym not in seen:
             rows.append(('ORPHANED', {'symbol': sym, 'intent': a.get('intent', '')}))
@@ -172,12 +200,30 @@ def report(lock: str, out_dir: str) -> int:
 
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'intent-lock.report.json'), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump({'total': len(rows), 'needs_review': len(queue), 'queue': queue}, f, indent=2, ensure_ascii=False)
+        json.dump({'total': len(rows), 'needs_review': len(queue), 'queue': queue,
+                   'blueprint_changes': list(sections.values()), 'proposed_blueprint_changes': proposals,
+                   'missing_sections': missing}, f, indent=2, ensure_ascii=False)
 
     md = ['# Intent review queue', '',
           f'{len(rows)} contracts, {len(queue)} need a look, '
           f'{len(rows) - len(queue)} verified and skipped.', '']
+    for s in missing:
+        md += [f'**Missing blueprint section:** `{s}` is named in serves=[...] but no document marks it.', '']
+    for sec in sections.values():
+        md += [f'## Blueprint section changed - `{sec["id"]}`', '',
+               f'**Was:** {sec["was"] or "(not recorded)"}', '', f'**Now:** {sec["now"] or "(section removed)"}', '',
+               'Re-check these functions against the new rule:', '']
+        md += [f'- `{f}`' for f in sec['functions']] + ['']
+    if proposals:
+        md += ['## Proposed blueprint changes', '',
+               'These contracts were reworded and serve a blueprint section. Either the rewording is wrong, '
+               'or the blueprint needs updating. The blueprint owner decides; nothing is changed automatically.', '']
+        for p in proposals:
+            md += [f'### `{p["section"]}` via `{p["symbol"]}`', '', f'**Section says:** {p["section_text"]}', '',
+                   f'**Intent was:** {p["intent_was"]}', '', f'**Intent is now:** {p["intent_now"]}', '']
     for q in queue:
+        if q['status'] == 'BLUEPRINT_CHANGED':
+            continue                       # listed under its section above
         md += [f'## {q["status"]} - `{q["symbol"]}`', '']
         if q.get('intent'):
             md += [f'**Intent:** {q["intent"]}', '']
@@ -225,11 +271,18 @@ def approve(lock: str, symbols: list[str], everything: bool, by: str) -> int:
     entries = {e['symbol']: e for e in collect()}
     targets = list(entries) if everything else symbols
     for s in targets:
+        for sid in entries.get(s, {}).get('serves', []):
+            if sid not in BLUEPRINTS:
+                sys.exit(f'{s} serves {sid}, but no blueprint document marks that section')
+    for s in targets:
         if s not in entries:
             sys.exit(f'unknown symbol: {s}')
         e = entries[s]
         data['approved'][s] = {k: e[k] for k in ('code_hash', 'contract_hash', 'intent', 'invariants')}
         data['approved'][s]['relies_on'] = {c: entries[c]['contract_hash'] for c in e['relies_on']}
+        data['approved'][s]['serves'] = {b: BLUEPRINTS[b]['hash'] for b in e.get('serves', [])}
+        for b in e.get('serves', []):
+            data.setdefault('blueprints', {})[b] = {k: BLUEPRINTS[b][k] for k in ('file', 'hash', 'text')}
         data['approved'][s]['approved_by'] = by
         data['approved'][s]['approved_at'] = when
         print(f'approved {s}')
