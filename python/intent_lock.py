@@ -11,7 +11,7 @@
   python python/intent_lock.py approve SYMBOL... [--src DIR...] [--lock FILE]
   python python/intent_lock.py approve --all     [--src DIR...] [--lock FILE]
 
-Scans Python and PHP files under --src (paths relative to the current folder), compares each contract's
+Scans Python, PHP and TypeScript files under --src (paths relative to the current folder), compares each contract's
 (code_hash, contract_hash) pair with the approved pair in the lock file and sorts it:
 
   VERIFIED        both hashes match the approval - nobody needs to look again
@@ -43,6 +43,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PHP_SCANNER = os.path.join(os.path.dirname(HERE), 'php', 'scan_php.php')
+TS_SCANNER = os.path.join(os.path.dirname(HERE), 'typescript', 'scan_ts.cjs')
 sys.path.insert(0, HERE)
 import intent_contracts as ic  # noqa: E402
 
@@ -64,17 +65,39 @@ def hasher() -> dict:
     return out
 
 
-def _has_php(paths: list[str]) -> bool:
+def _has(paths: list[str], ext: str) -> bool:
     for p in paths:
         if os.path.isfile(p):
-            if p.endswith('.php'):
+            if p.endswith(ext):
                 return True
             continue
         for _, dirs, files in os.walk(p):
             dirs[:] = [d for d in dirs if d not in ('vendor', 'node_modules', '.git')]
-            if any(f.endswith('.php') for f in files):
+            if any(f.endswith(ext) for f in files):
                 return True
     return False
+
+
+def _has_php(paths: list[str]) -> bool:
+    return _has(paths, '.php')
+
+
+def _scan_ts() -> list[dict]:
+    """TypeScript needs Node and the TypeScript compiler (npm install in typescript/). Without them the
+    .ts files are skipped with a warning, so a Python- or PHP-only project needs neither."""
+    if not _has(SOURCES, '.ts'):
+        return []
+    try:
+        out = subprocess.run(['node', TS_SCANNER, *SOURCES], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+    except OSError:
+        print('WARNING: .ts files found but Node is not installed; TypeScript contracts skipped', file=sys.stderr)
+        return []
+    if out.returncode == 2:
+        print(f'WARNING: {out.stderr.strip()}; TypeScript contracts skipped', file=sys.stderr)
+        return []
+    if out.returncode != 0:
+        sys.exit(f'TypeScript scanner failed: {(out.stderr or out.stdout).strip()}')
+    return json.loads(out.stdout)
 
 
 def collect() -> list[dict]:
@@ -87,6 +110,7 @@ def collect() -> list[dict]:
         if php.returncode != 0:
             sys.exit(f'PHP scanner failed: {(php.stderr or php.stdout).strip()}')
         entries += json.loads(php.stdout)
+    entries += _scan_ts()
     # Resolve each call hint to the contracted functions it names, within one language and one file
     # for free functions, or by class name for methods ("Class.method").
     index: dict[tuple[str, str], list[str]] = {}
@@ -116,7 +140,7 @@ def source_of(e: dict) -> str:
     indent = len(lines[start]) - len(lines[start].lstrip())
     for ln in lines[start + 1:]:
         depth = len(ln) - len(ln.lstrip())
-        if e['lang'] == 'php':                    # attribute, signature, body: stop at the closing brace
+        if e['lang'] in ('php', 'typescript'):    # attribute, signature, body: stop at the closing brace
             out.append(ln)
             if ln.strip() == '}' and depth == indent:
                 break

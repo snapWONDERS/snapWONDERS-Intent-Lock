@@ -19,6 +19,7 @@ import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(REPO, 'python', 'intent_lock.py')
+HAS_TS = shutil.which('node') is not None and os.path.exists(os.path.join(REPO, 'typescript', 'node_modules', 'typescript'))
 HAS_PHP = shutil.which('php') is not None and os.path.exists(os.path.join(REPO, 'php', 'vendor', 'autoload.php'))
 
 HEADER = f"import sys\nsys.path.insert(0, {os.path.join(REPO, 'python')!r})\nfrom intent_contracts import intent\n\n"
@@ -120,6 +121,49 @@ class CheckerTest(unittest.TestCase):
         entry = self.p.lock()['approved']['app.py::hello']
         self.assertEqual(entry['approved_by'], 'Reviewer Name')
         self.assertTrue(entry['approved_at'])
+
+    @unittest.skipUnless(HAS_TS, 'Node and typescript/node_modules needed')
+    def test_typescript_contracts_are_scanned_and_hashed_like_python(self):
+        self.p.write('a.py', '''
+            @intent(intent='Same rule.', invariants=['One.', 'Two.'])
+            def f(): return 1
+            ''', py=True)
+        self.p.write('a.ts', '''
+            import { intent } from './intent';
+            export class A {
+              @intent({ intent: 'Same rule.', invariants: ['One.', 'Two.'], serves: [] })
+              static f(): number { return 1; }
+            }
+            ''')
+        self.p.run('approve', '--all')
+        lock = self.p.lock()['approved']
+        self.assertEqual(lock['a.py::f']['contract_hash'], lock['a.ts::A.f']['contract_hash'])
+
+    @unittest.skipUnless(HAS_TS, 'Node and typescript/node_modules needed')
+    def test_typescript_unknown_field_is_a_clear_error(self):
+        self.p.write('a.ts', '''
+            export class A {
+              @intent({ intnt: 'Typo in the field name.' })
+              static f(): number { return 1; }
+            }
+            ''')
+        r = self.p.run('report')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('unknown @intent field "intnt"', r.stdout + r.stderr)
+
+    @unittest.skipUnless(HAS_TS, 'Node and typescript/node_modules needed')
+    def test_typescript_other_decorators_are_part_of_the_code(self):
+        body = '''
+            export class A {
+              %s
+              @intent({ intent: 'Logged.' })
+              static f(): number { return 1; }
+            }
+            '''
+        self.p.write('a.ts', body % '@logged')
+        self.p.run('approve', '--all')
+        self.p.write('a.ts', body % '')
+        self.assertEqual(self.p.statuses()['a.ts::A.f'], 'CODE_DRIFT')
 
     @unittest.skipUnless(HAS_PHP, 'PHP and php/vendor needed')
     def test_php_unknown_argument_is_a_clear_error(self):

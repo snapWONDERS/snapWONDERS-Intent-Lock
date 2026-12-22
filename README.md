@@ -22,7 +22,7 @@ The demo copies the examples to a temporary folder and reproduces the results in
 - When a function's promise changes, every function that calls it and relies on it is flagged `RELIES_ON_CHANGED`.
 - When a rule in a blueprint document changes, only the functions that serve that rule are flagged `BLUEPRINT_CHANGED`. A reworded contract that serves a rule is listed as a proposed blueprint change. See [`docs/intent/example`](docs/intent/example/README.md).
 
-Python 3.10+ runs the Python half. For the PHP half, install PHP 8.2+ and run `composer install` in `php/` first.
+Python 3.10+ runs the Python examples. For the PHP examples, install PHP 8.2+ and run `composer install` in `php/`. For the TypeScript examples, install Node and run `npm install` in `typescript/`. Examples whose tools are missing are skipped.
 
 ## Use it on your own code
 
@@ -62,7 +62,7 @@ python python/intent_lock.py approve <symbol> --src src   # a person signs off
 | `schema/intent-lock.schema.json` | JSON Schema for the lock file |
 | `python/` | The decorator, the static scanner (stdlib `ast`, never runs your code), and the `report` / `approve` tool |
 | `php/` | The `#[IntentContract]` attribute and a static scanner built on nikic/php-parser |
-| `typescript/` | An experimental decorator and fingerprint script. Not yet wired into the report |
+| `typescript/` | The `@intent` decorator (TC39 standard decorators, class methods) and a static scanner built on the TypeScript compiler API |
 | `examples/` | The discount example from the article in Python, PHP and TypeScript |
 | `docs/intent/example/` | An example blueprint (business rules in Markdown) that the examples serve, with real output |
 | `demo/` | The script that reproduces the article's results |

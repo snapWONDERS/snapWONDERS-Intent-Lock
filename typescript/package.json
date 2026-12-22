@@ -1,0 +1,10 @@
+{
+  "name": "@snapwonders/intent-lock-typescript",
+  "private": true,
+  "description": "TypeScript decorator and scanner for snapWONDERS Intent Lock",
+  "license": "MIT",
+  "author": "Kenneth Springer <kenneth@snapwonders.com> (https://kennethbspringer.au)",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

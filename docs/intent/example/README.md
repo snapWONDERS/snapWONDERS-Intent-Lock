@@ -21,6 +21,15 @@ def discount_rate(order_total, is_vip=False): ...
 public static function rate(float $orderTotal, bool $isVip = false): float
 ```
 
+```typescript
+@intent({
+  intent: 'Discount rate for an order; never more than 30% in total, even for VIPs.',
+  invariants: [...],
+  serves: ['pricing#discount-cap'],
+})
+static discountRate(orderTotal: number, isVip = false): number
+```
+
 When a person approves a function, the lock file also stores a fingerprint and the text of each section it serves.
 
 ## Down: a blueprint rule changes
@@ -36,11 +45,13 @@ BLUEPRINT_CHANGED examples/py/discount.py::discount_rate
 VERIFIED      examples/py/discount.py::checkout_total
 VERIFIED      examples/py/discount.py::Gst.component
 BLUEPRINT_CHANGED examples/php/Discount.php::Discount::rate
--- 2 of 4 need review
+BLUEPRINT_CHANGED examples/ts/pricing.ts::Pricing.discountRate
+VERIFIED      examples/ts/pricing.ts::Pricing.checkoutTotal
+-- 3 of 6 need review
 ```
 
-Only the two functions that serve `pricing#discount-cap` are flagged, in both languages. `checkout_total` serves a
-different section and is left alone. The review list groups them under the one changed rule:
+Only the functions that serve `pricing#discount-cap` are flagged, in all three languages. `checkout_total` and
+`Pricing.checkoutTotal` serve a different section and are left alone. The review list groups them under the one changed rule:
 
 ```markdown
 ## Blueprint section changed - `pricing#discount-cap`
@@ -53,6 +64,7 @@ Re-check these functions against the new rule:
 
 - `examples/py/discount.py::discount_rate`
 - `examples/php/Discount.php::Discount::rate`
+- `examples/ts/pricing.ts::Pricing.discountRate`
 ```
 
 Rewording the notes outside the markers, or re-wrapping a rule over two lines, flags nothing.

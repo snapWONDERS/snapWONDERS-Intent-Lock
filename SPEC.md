@@ -15,7 +15,7 @@ A contract is attached to one function or method, in the language's own syntax (
 
 ## 2. Symbol
 
-`<path relative to the folder holding the lock file>::<Class>.<method>` for Python, `<path>::<Class>::<method>` for PHP, `<path>::<function>` for free functions.
+`<path relative to the folder holding the lock file>::<Class>.<method>` for Python and TypeScript, `<path>::<Class>::<method>` for PHP, `<path>::<function>` for free functions.
 
 ## 3. Fingerprints
 
@@ -26,7 +26,7 @@ A contract is attached to one function or method, in the language's own syntax (
 3. comments and source positions removed (in PHP, empty statements left by trailing comments are dropped),
 4. literals as the language parses them (`0.30` and `0.3` are the same).
 
-The canonical dump is language-specific: Python uses `ast.dump(..., include_attributes=False)`, PHP a JSON encoding of node types and sub-nodes. Fingerprints are compared only within a language. Because `ast.dump` output changes between Python versions, the lock file records the parser versions under `hasher`, and a checker must warn when they differ.
+The canonical dump is language-specific: Python uses `ast.dump(..., include_attributes=False)`, PHP a JSON encoding of node types and sub-nodes, TypeScript a JSON encoding of syntax kinds with identifier and literal text from the compiler API. Fingerprints are compared only within a language. Because `ast.dump` output changes between Python versions, the lock file records the parser versions under `hasher`, and a checker must warn when they differ.
 
 The fingerprint covers the function's own syntax tree only. A module constant it reads, configuration, and called functions without a contract are outside it.
 
