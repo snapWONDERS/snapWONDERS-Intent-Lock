@@ -1,6 +1,6 @@
 # Pricing rules (example blueprint)
 
-This is the business-level intent document (the blueprint) that the functions in `examples/` carry out. Each function names the section it serves with `serves=[...]` (Python) or `serves: [...]` (PHP). Only the text between the
+This is the business-level intent document (the blueprint) that the functions in `examples/` carry out. Each function names the section it serves with `serves=[...]` (Python), `serves: [...]` (PHP attribute) or `serves: [...]` in the `@intent({...})` object (TypeScript). Only the text between the
 `intent-id` markers is fingerprinted, so notes like this one can change freely.
 
 ## Discounts

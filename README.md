@@ -1,10 +1,10 @@
-# intent-lock
+# snapWONDERS Intent Lock
 
 Lock the intent of a function to its code, so people and AI agents only re-check what changed.
 
-Each function carries **what it is for** and **the rules it must keep**, as a decorator (Python), an attribute (PHP 8) or a decorator (TypeScript). A checker takes a **fingerprint** of the function's code from the parsed syntax tree, so comments and formatting don't count. A person approves the pairing of code and intent, and the approval goes into a lock file next to the code. In the build, the checker lists only the functions whose code, intent, or the promises they rely on have moved since that approval.
+Each function carries **what it is for** and **the rules it must keep**, as a decorator (Python), an attribute (PHP 8) or a decorator (TypeScript). A checker takes a **fingerprint** of the function's code from the parsed syntax tree, so comments and formatting don't count. A person approves the pairing of code and intent, and the approval goes into a lock file next to the code. A function can also name the business rule it carries out in a blueprint document. In the build, the checker lists only the functions whose code, intent, relied-on promises or blueprint rules have moved since that approval.
 
-This is a research prototype and a draft spec, not a finished tool. It was written to go with the article *Locking Intent to Code: Intent Is the New Code, Part Two* by Kenneth Springer. Feedback and pull requests are welcome.
+This is a research prototype and a draft spec, not a finished tool. It was written to go with the article *Hybrid Code Contracts for Humans and AI: Intent Is the New Code, Part Two* by Kenneth Springer. Feedback and pull requests are welcome.
 
 ## Try it
 

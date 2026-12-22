@@ -139,6 +139,30 @@ class CheckerTest(unittest.TestCase):
         lock = self.p.lock()['approved']
         self.assertEqual(lock['a.py::f']['contract_hash'], lock['a.ts::A.f']['contract_hash'])
 
+    @unittest.skipUnless(HAS_TS and HAS_PHP, 'Node, typescript/node_modules, PHP and php/vendor needed')
+    def test_same_contract_text_gives_same_intent_fingerprint_in_all_three_languages(self):
+        text, rules = 'Rabatt für eine Bestellung, höchstens 30 % — "VIP" inklusive.', ['Ein / zwei.', 'Drei: vier.']
+        self.p.write('a.py', f'''
+            @intent(intent={text!r}, invariants={rules!r})
+            def f(): return 1
+            ''', py=True)
+        self.p.write('a.ts', '''
+            export class A {
+              @intent({ intent: %s, invariants: [%s] })
+              static f(): number { return 1; }
+            }
+            ''' % (json.dumps(text), ', '.join(json.dumps(r) for r in rules)))
+        self.p.write('A.php', '''<?php
+            final class A {
+                #[IntentContract(intent: %s, invariants: [%s])]
+                public function f(): int { return 1; }
+            }
+            ''' % (repr(text), ', '.join(repr(r) for r in rules)))
+        self.p.run('approve', '--all')
+        lock = self.p.lock()['approved']
+        hashes = {lock[s]['contract_hash'] for s in ('a.py::f', 'a.ts::A.f', 'A.php::A::f')}
+        self.assertEqual(len(hashes), 1, lock)
+
     @unittest.skipUnless(HAS_TS, 'Node and typescript/node_modules needed')
     def test_typescript_unknown_field_is_a_clear_error(self):
         self.p.write('a.ts', '''
