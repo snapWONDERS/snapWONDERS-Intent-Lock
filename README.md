@@ -4,7 +4,9 @@ Lock the intent of a function to its code, so people and AI agents only re-check
 
 Each function carries **what it is for** and **the rules it must keep**, as a decorator (Python), an attribute (PHP 8) or a decorator (TypeScript). A checker takes a **fingerprint** of the function's code from the parsed syntax tree, so comments and formatting don't count. A person approves the pairing of code and intent, and the approval goes into a lock file next to the code. A function can also name the business rule it carries out in a blueprint document. In the build, the checker lists only the functions whose code, intent, relied-on promises or blueprint rules have moved since that approval.
 
-This is a research prototype and a draft spec, not a finished tool. It was written to go with the article *Hybrid Code Contracts for Humans and AI: Intent Is the New Code, Part Two* by Kenneth Springer. Feedback and pull requests are welcome.
+This is a research prototype and a draft spec, not a finished tool. It was written to go with the article [*Hybrid Code Contracts for Humans and AI: Intent Is the New Code, Part Two*](https://kennethbspringer.au/2026/12/22/hybrid-code-contracts-for-humans-and-ai-intent-is-the-new-code-part-two/) by Kenneth Springer, which walks through every result below. Feedback and pull requests are welcome.
+
+![The pipeline: write the intent, change the code, the build runs the checker, only what moved goes to review, a person approves](docs/images/pipeline.png)
 
 ## Try it
 
@@ -19,7 +21,10 @@ The demo copies the examples to a temporary folder and reproduces the results in
 - Comments, spacing, line breaks and `0.30` written as `0.3` change nothing.
 - Changing a discount cap from `0.30` to `0.35` is `CODE_DRIFT`, even though every test still passes.
 - Rewording a rule is `INTENT_DRIFT`.
-- When a function's promise changes, every function that calls it and relies on it is flagged `RELIES_ON_CHANGED`.
+- When a function's promise changes, every function that calls it and relies on it is flagged `RELIES_ON_CHANGED`. A change to its code alone leaves its callers alone:
+
+  ![Two cases: when a called function only changes its code, its callers are not re-checked; when its promise changes, its callers are flagged](docs/images/calls.png)
+
 - When a rule in a blueprint document changes, only the functions that serve that rule are flagged `BLUEPRINT_CHANGED`. A reworded contract that serves a rule is listed as a proposed blueprint change. See [`docs/intent/example`](docs/intent/example/README.md).
 
 Python 3.10+ runs the Python examples. For the PHP examples, install PHP 8.2+ and run `composer install` in `php/`. For the TypeScript examples, install Node and run `npm install` in `typescript/`. Examples whose tools are missing are skipped.
