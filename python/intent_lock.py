@@ -1,3 +1,10 @@
+#
+# snapWONDERS Intent Lock — lock the intent of a function to its code
+#
+# Copyright (c) 2026 Golden Software Engineers Pty Ltd (snapWONDERS). MIT Licensed — see LICENSE.
+# Author: Kenneth Springer @ snapWONDERS <kenneth@snapwonders.com> (https://kennethbspringer.au)
+#
+
 """Intent lock file + drift report
 
   python python/intent_lock.py report  [--src DIR...] [--lock FILE] [--out-dir DIR]

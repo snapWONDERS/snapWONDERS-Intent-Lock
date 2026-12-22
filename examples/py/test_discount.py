@@ -1,3 +1,10 @@
+#
+# snapWONDERS Intent Lock — lock the intent of a function to its code
+#
+# Copyright (c) 2026 Golden Software Engineers Pty Ltd (snapWONDERS). MIT Licensed — see LICENSE.
+# Author: Kenneth Springer @ snapWONDERS <kenneth@snapwonders.com> (https://kennethbspringer.au)
+#
+
 """Ordinary unit tests for the example, the kind most projects have.
 They pass with the cap at 0.30, and they still pass if the cap is changed to 0.35,
 because no normal order reaches the cap. That is the gap the fingerprint covers."""

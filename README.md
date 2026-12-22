@@ -85,4 +85,4 @@ Requirements-traceability tools such as Doorstop, Sphinx-Needs and OpenFastTrace
 
 ## Licence
 
-MIT. Written by Kenneth Springer.
+MIT. Copyright (c) 2026 Golden Software Engineers Pty Ltd (snapWONDERS). Author: Kenneth Springer @ snapWONDERS (https://kennethbspringer.au).

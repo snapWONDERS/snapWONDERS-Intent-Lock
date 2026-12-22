@@ -1,3 +1,10 @@
+#
+# snapWONDERS Intent Lock — lock the intent of a function to its code
+#
+# Copyright (c) 2026 Golden Software Engineers Pty Ltd (snapWONDERS). MIT Licensed — see LICENSE.
+# Author: Kenneth Springer @ snapWONDERS <kenneth@snapwonders.com> (https://kennethbspringer.au)
+#
+
 """Intent contracts for Python
 
 A contract binds four things to one function:

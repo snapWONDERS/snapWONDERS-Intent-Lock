@@ -1,7 +1,15 @@
 {
-  "name": "intent-lock/php",
-  "description": "PHP scanner for intent contracts",
+  "name": "snapwonders/intent-lock-php",
+  "description": "PHP scanner for snapWONDERS Intent Lock contracts",
   "license": "MIT",
+  "authors": [
+    {
+      "name": "Kenneth Springer",
+      "email": "kenneth@snapwonders.com",
+      "homepage": "https://kennethbspringer.au",
+      "role": "Author"
+    }
+  ],
   "require": {
     "php": ">=8.2",
     "nikic/php-parser": "^5.0"

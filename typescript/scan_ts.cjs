@@ -1,3 +1,10 @@
+//
+// snapWONDERS Intent Lock — lock the intent of a function to its code
+//
+// Copyright (c) 2026 Golden Software Engineers Pty Ltd (snapWONDERS). MIT Licensed — see LICENSE.
+// Author: Kenneth Springer @ snapWONDERS <kenneth@snapwonders.com> (https://kennethbspringer.au)
+//
+
 // TypeScript scanner (experimental): lists @intent decorators and a comment-free AST fingerprint per method.
 // Needs the TypeScript compiler (Apache-2.0), e.g. a global npm install; never a project dependency.
 // node typescript/scan_ts.cjs <file.ts> [path-to-typescript]
